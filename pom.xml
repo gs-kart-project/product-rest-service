@@ -92,17 +92,10 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-data-elasticsearch</artifactId>
 		</dependency>
-		<!-- SB4 defaults to Jackson 3 (spring-boot-starter-jackson, transitive); this repo's code
-		     (outbox payload serialization, Kafka Json(De)Serializer) targets classic Jackson 2
-		     (com.fasterxml.jackson.databind.ObjectMapper), so the Jackson 2 auto-config starter is
-		     needed explicitly to get an ObjectMapper bean of that type. -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-json</artifactId>
 		</dependency>
-		<!-- Jackson 2's date/time module - not pulled in by spring-boot-starter-json in SB4
-		     (that starter only brings the Jackson 3 auto-config); needed for Instant fields
-		     on ProductEvent to serialize through the explicit Jackson 2 ObjectMapper bean. -->
 		<dependency>
 			<groupId>com.fasterxml.jackson.datatype</groupId>
 			<artifactId>jackson-datatype-jsr310</artifactId>
@@ -204,7 +197,7 @@
 					</excludes>
 				</configuration>
 			</plugin>
-			<!-- Coverage gate (D12): ≥85% line & branch across the whole bundle. -->
+			<!-- Coverage gate: ≥85% line & branch across the whole bundle. -->
 			<plugin>
 				<groupId>org.jacoco</groupId>
 				<artifactId>jacoco-maven-plugin</artifactId>
@@ -230,8 +223,6 @@
 							<goal>check</goal>
 						</goals>
 						<configuration>
-							<!-- Class-file patterns, not packages - a BUNDLE rule's <includes> would
-							     match the bundle name instead and silently disable the rule. -->
 							<excludes>
 								<exclude>**/ProductServiceApplication.*</exclude>
 								<exclude>**/ServletInitializer.*</exclude>
@@ -241,7 +232,6 @@
 								<exclude>**/DTOs/**</exclude>
 								<exclude>**/events/**</exclude>
 								<exclude>**/exceptions/**</exclude>
-								<!-- Superseded FakeStoreAPI client, unused; queued for deletion (item 24). -->
 								<exclude>**/fakestore/**</exclude>
 							</excludes>
 							<rules>

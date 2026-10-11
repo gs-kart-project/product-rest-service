@@ -1,6 +1,5 @@
 package com.gskart.product.entities;
 
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -18,8 +17,7 @@ import java.math.BigDecimal;
 @EqualsAndHashCode(callSuper = true)
 @Data
 @Entity(name = "products")
-// Keeps deleted products out of every query automatically. Status is stored as a number (0=ACTIVE, 1=DELETED),
-// so this has to stay "<> 1" - writing 'DELETED' here gets coerced to 0 by MySQL and ends up hiding the wrong rows.
+// To keep the deleted products filtered in query automatically. Status is stored as a number (0=ACTIVE, 1=DELETED),
 @SQLRestriction("status <> 1")
 public class Product extends BaseAuditEntity {
     @Id

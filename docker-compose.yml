@@ -1,6 +1,6 @@
-name: gskart-product                # local dev infra for product-rest-service only.
-                                      # Superseded by the centralized docker-compose.infra.yml (D9)
-                                      # once that exists at the gskart/ root.
+# Local dev infra for product-rest-service only. It brings up product's own dependencies alone.
+# The centralized docker-compose.infra.yml at the gskart/ root is the source of truth for all the services.
+name: gskart-product
 services:
   mysql:
     image: mysql:8.4
@@ -22,9 +22,7 @@ services:
       retries: 5
 
   elasticsearch:
-    # Pinned to match the elasticsearch-java client version bundled by Spring Data Elasticsearch
-    # 6.0.6 (SB 4.0.7) - that client sends ES 9.x-only compatibility headers, which an 8.x server
-    # rejects with a "media_type_header_exception".
+    # Spring Data Elasticsearch 6.0.6 (SB 4.0.7) requires elasticsearch 9.2.8
     image: docker.elastic.co/elasticsearch/elasticsearch:9.2.8
     container_name: product-elasticsearch
     restart: unless-stopped
@@ -33,7 +31,7 @@ services:
     environment:
       discovery.type: single-node
       xpack.security.enabled: "true"
-      xpack.security.http.ssl.enabled: "false"   # TLS optional locally (D9 scope); auth still required
+      xpack.security.http.ssl.enabled: "false"   # TLS optional for local dev.
       ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
       ES_JAVA_OPTS: "-Xms512m -Xmx512m"
     volumes:
@@ -45,8 +43,6 @@ services:
       retries: 10
 
   kafka:
-    # bitnami/kafka was pulled from Docker Hub's free tier (Bitnami moved to paid "Secure
-    # Images" in Aug 2025) — using the official Apache Kafka image instead, same KRaft+SASL setup.
     image: apache/kafka:4.3.1
     container_name: product-kafka
     restart: unless-stopped
@@ -63,17 +59,13 @@ services:
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: SASL_PLAINTEXT:SASL_PLAINTEXT,CONTROLLER:PLAINTEXT
       KAFKA_SASL_ENABLED_MECHANISMS: PLAIN
       KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: PLAIN
-      # Broker default (3) can't be satisfied with a single broker, which silently breaks all
-      # consumer-group coordination (__consumer_offsets never gets created) - single-node dev only.
+      # Only one replica is possible with a single broker, so the offsets topic is set to 1.
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
-      # Double underscore escapes the literal "_" in "SASL_PLAINTEXT" so this maps to
-      # listener.name.sasl_plaintext.plain.sasl.jaas.config (not sasl.plaintext...).
       KAFKA_LISTENER_NAME_SASL__PLAINTEXT_PLAIN_SASL_JAAS_CONFIG: >-
         org.apache.kafka.common.security.plain.PlainLoginModule required
         username="${KAFKA_USER}" password="${KAFKA_PASSWORD}"
         user_${KAFKA_USER}="${KAFKA_PASSWORD}";
-      # The image's entrypoint requires KAFKA_OPTS to be non-empty whenever a SASL listener is
-      # present, even though JAAS is supplied inline above (not via a static login-config file).
+      # When using SASL, the broker requires JAAS config to be supplied via KAFKA_OPTS.
       KAFKA_OPTS: "-Dgskart.kafka.sasl.inline-jaas=true"
     volumes:
       - product-kafka-data:/var/lib/kafka/data
