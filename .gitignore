@@ -51,3 +51,6 @@ replay_pid*
 
 # Local infra secrets (docker-compose.yml env vars) — never commit real credentials
 .env
+
+### macOS ###
+.DS_Store
