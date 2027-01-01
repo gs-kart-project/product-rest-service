@@ -46,9 +46,8 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// Runs the real write -> outbox -> Kafka -> ES -> /search pipeline against actual containers,
-// not mocks. Skips SASL/xpack here since that's covered manually elsewhere - this just checks
-// the pipeline itself works end to end.
+// Runs the full path from a write to a search result against real containers.
+// SASL and Elasticsearch security are off, so this test doesn't cover them.
 @Testcontainers
 @SpringBootTest
 class ProductSearchPipelineIntegrationTest {
@@ -59,7 +58,7 @@ class ProductSearchPipelineIntegrationTest {
 
     @Container
     static final ElasticsearchContainer ELASTICSEARCH =
-            new ElasticsearchContainer("docker.elastic.co/elasticsearch/elasticsearch:9.2.8")
+            new ElasticsearchContainer("docker.elastic.co/elasticsearch/elasticsearch:9.5.7")
                     .withEnv("xpack.security.enabled", "false")
                     .withEnv("discovery.type", "single-node");
 
@@ -101,21 +100,18 @@ class ProductSearchPipelineIntegrationTest {
     @Autowired
     WebApplicationContext webApplicationContext;
 
-    // Swaps out the real JWKS-backed decoder so a test token doesn't need a live auth-rest-service
-    // or an actually-signed token.
+    // Replaced so that a test token needs neither a running auth service nor a real signature.
     @MockitoBean
     JwtDecoder jwtDecoder;
 
-    // Services read the current user off a ThreadLocal that JwtUserContextFilter normally fills
-    // in per request. This test calls the service directly, so it has to fill it in itself.
+    // The services read the user that JwtUserContextFilter sets for each request.
+    // These tests call the services directly, so the user is set here.
     @BeforeEach
     void seedResourceServerUser() {
         resourceServerUserContext.setGskartResourceServerUser(
                 new GSKartResourceServerUser(jwtFor("integration-test", "integration-test@gskart.local", List.of()), List.of()));
     }
 
-    // This test sets the ThreadLocal directly instead of going through the filter, so it has to
-    // clear it too - the same cleanup the filter would normally do.
     @AfterEach
     void clearResourceServerUser() {
         resourceServerUserContext.clear();
@@ -158,9 +154,7 @@ class ProductSearchPipelineIntegrationTest {
                 });
     }
 
-    // Standalone MockMvc (used by ProductsControllerTest) skips security filters entirely, so it
-    // can't prove @PreAuthorize actually blocks anyone - only a real Spring context can. This
-    // builds MockMvc with the real security filter chain wired in via springSecurity().
+    // Standalone MockMvc skips the security filters, so @PreAuthorize is only tested with the full context.
     private MockMvc securedMockMvc() {
         return MockMvcBuilders.webAppContextSetup(webApplicationContext)
                 .apply(springSecurity())
@@ -181,9 +175,8 @@ class ProductSearchPipelineIntegrationTest {
                 .andExpect(status().isAccepted());
     }
 
-    // jwt() above hands authorities straight in, skipping the decoder and JwtAuthenticationConverter
-    // entirely - so it can't prove setAuthoritiesClaimName("roles") actually works. This test sends
-    // a real bearer token through the full chain instead, to prove the "roles" claim is what grants it.
+    // jwt() sets the authorities directly and skips the converter.
+    // A bearer token goes through it, which shows that the roles claim grants access.
     @Test
     void rolesClaimIsMappedToAnAuthorityByTheRealConverter() throws Exception {
         when(jwtDecoder.decode("developer-token"))
@@ -194,8 +187,6 @@ class ProductSearchPipelineIntegrationTest {
                 .andExpect(status().isAccepted());
     }
 
-    // Same gap as the index-jobs test above: standalone MockMvc can't prove @PreAuthorize on
-    // POST /category/{categoryId} is enforced, so this uses the same real-security-chain fix.
     @Test
     void addProductIsForbiddenForCallerWithoutDeveloperOrAdminRole() throws Exception {
         Category category = new Category();

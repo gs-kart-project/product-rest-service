@@ -14,15 +14,16 @@ import org.hibernate.annotations.SQLRestriction;
 
 import java.math.BigDecimal;
 
-@EqualsAndHashCode(callSuper = true)
+@EqualsAndHashCode(callSuper = false, onlyExplicitlyIncluded = true)
 @Data
 @Entity(name = "products")
-// To keep the deleted products filtered in query automatically. Status is stored as a number (0=ACTIVE, 1=DELETED),
+// To keep the deleted products filtered in query automatically. Status is stored as a number (0=ACTIVE, 1=DELETED).
 @SQLRestriction("status <> 1")
 public class Product extends BaseAuditEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.AUTO)
     private Long id;
+    @EqualsAndHashCode.Include
     private String name;
     private String description;
     private String imageUrl;
